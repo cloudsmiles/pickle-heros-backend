@@ -1,0 +1,41 @@
+[Unit]
+Description=Pickle Heroes TLS match relay
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+DynamicUser=yes
+User=pickle-relay
+WorkingDirectory=/opt/pickle-heroes
+LoadCredential=relay.crt:/etc/pickle-heroes/relay.crt
+LoadCredential=relay.key:/etc/pickle-heroes/relay.key
+Environment=GOMEMLIMIT=160MiB
+ExecStart=/opt/pickle-heroes/pickle-relay -listen 0.0.0.0:443 -tls-cert %d/relay.crt -tls-key %d/relay.key -clients 128 -per-ip 24
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=12s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+UMask=0077
+LimitNOFILE=1024
+MemoryMax=256M
+TasksMax=96
+
+[Install]
+WantedBy=multi-user.target

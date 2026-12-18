@@ -4,3 +4,10 @@
 /*.test
 /coverage.out
 /*.log
+/pickle-heros-backend
+*.key
+*.pem
+*.pfx
+*.crt
+*.p12
+.env

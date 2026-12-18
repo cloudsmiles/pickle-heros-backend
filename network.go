@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -12,7 +13,7 @@ import (
 
 type config struct {
 	hello, idle, grace, write, sweep time.Duration
-	maxClients, maxRooms             int
+	maxClients, maxRooms, perIP      int
 	rate, burst                      float64
 }
 
@@ -25,8 +26,9 @@ func defaults() config {
 }
 
 type peer struct {
-	out   chan []byte
-	final chan []byte
+	source string
+	out    chan []byte
+	final  chan []byte
 	// Guarded by hub.mu
 	room  *room
 	index int
@@ -128,13 +130,15 @@ func (h *hub) readLoop(p *peer, conn net.Conn) string {
 	}
 }
 
-func (h *hub) register() *peer {
+func (h *hub) register(source string) *peer {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.stopped || len(h.clients) >= h.cfg.maxClients {
+	if h.stopped || len(h.clients) >= h.cfg.maxClients ||
+		(h.cfg.perIP > 0 && h.bySource[source] >= h.cfg.perIP) {
 		return nil
 	}
-	p := &peer{out: make(chan []byte, 32), final: make(chan []byte, 1)}
+	h.bySource[source]++
+	p := &peer{source: source, out: make(chan []byte, 32), final: make(chan []byte, 1)}
 	h.clients[p] = struct{}{}
 	return p
 }
@@ -149,6 +153,10 @@ func (h *hub) handle(p *peer, conn net.Conn) {
 	<-done
 	h.mu.Lock()
 	delete(h.clients, p)
+	h.bySource[p.source]--
+	if h.bySource[p.source] == 0 {
+		delete(h.bySource, p.source)
+	}
 	h.mu.Unlock()
 }
 
@@ -198,9 +206,13 @@ func serve(ctx context.Context, ln net.Listener, cfg config) error {
 		if tcp, ok := conn.(*net.TCPConn); ok {
 			tcp.SetNoDelay(true)
 		}
-		p := h.register()
+		host, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+		p := h.register(host)
 		if p == nil {
-			send(conn, encode(signalMessage{"error", "busy"}), 100*time.Millisecond)
+			// Never run a TLS handshake synchronously on the accept loop.
+			if _, secure := conn.(*tls.Conn); !secure {
+				send(conn, encode(signalMessage{"error", "busy"}), 100*time.Millisecond)
+			}
 			conn.Close()
 			continue
 		}

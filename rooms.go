@@ -14,12 +14,13 @@ import (
 // receives a rally update before the corresponding room event. Socket I/O
 // happens outside the lock in a separate writer per client.
 type hub struct {
-	mu      sync.Mutex
-	cfg     config
-	clients map[*peer]struct{}
-	rooms   map[string]*room
-	order   uint64
-	stopped bool
+	mu       sync.Mutex
+	cfg      config
+	clients  map[*peer]struct{}
+	bySource map[string]int
+	rooms    map[string]*room
+	order    uint64
+	stopped  bool
 }
 
 type room struct {
@@ -40,7 +41,7 @@ type seat struct {
 }
 
 func newHub(cfg config) *hub {
-	return &hub{cfg: cfg, clients: make(map[*peer]struct{}), rooms: make(map[string]*room)}
+	return &hub{cfg: cfg, clients: make(map[*peer]struct{}), bySource: make(map[string]int), rooms: make(map[string]*room)}
 }
 
 // Room codes are easy to share. The separate random token is only returned
