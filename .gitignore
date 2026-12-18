@@ -1,0 +1,6 @@
+/.local/
+/server
+/*.exe
+/*.test
+/coverage.out
+/*.log
