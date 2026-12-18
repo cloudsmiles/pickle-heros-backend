@@ -37,6 +37,12 @@ go test -run=^$ -fuzz=FuzzParse -fuzztime=12s -parallel=2
 ./Test-Client.ps1 -MonoRoot 'D:/PickleHeroesMobile/Toolchain/Editor/Data/MonoBleedingEdge' -ClientSource '../Mobile/Project/Assets/PickleHeroes/RelayClient.cs'
 ```
 
+完整联调需要包含最新 `Assets`、`ProjectSettings`、`Packages` 的独立 Unity 测试工程。以下命令会启动一个仅本机可达的临时 Go 进程，调用 Unity 编辑器的 `Pickle.RelaySnapshotChecks.Network`，自动核对两人和四人连接、发球、比赛、得分、结算、恢复、快照检查和触球误差。结果在 `.local/editor-tests.log`，没有游戏打包步骤。
+
+```powershell
+./Test-Unity.ps1 -ProjectPath 'D:/PickleHeroesMobile/RelayEditor' -UnityEditor 'D:/PickleHeroesMobile/Toolchain/Editor/Unity.exe'
+```
+
 ## 边界
 
 - 适合本机或可信局域网联调。当前连接使用明文 TCP，房主决定比赛物理、技能和比分，服务端不复算比赛。
